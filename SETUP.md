@@ -1,212 +1,299 @@
-# SYSTEM FITNESS - Setup Instructions
+# AwakenFit - Setup Instructions
 
 ## Prerequisites
 
-1. **Flutter SDK** (3.10.0 or higher)
-2. **Firebase Project**
-3. **Gemini API Key**
-4. **Android Studio** / **Xcode** for mobile development
+- **Node.js** (v16 or higher)
+- **npm** or **yarn**
+- **Expo CLI** (installed globally or via npx)
+- **Firebase Project** (already configured)
+- **Gemini API Key** (already configured)
+- **Mobile Device** with Expo Go app OR Android/iOS emulator
 
-## Firebase Setup
+## Quick Start
 
-### 1. Create Firebase Project
+### 1. Install Dependencies
+
+```bash
+npm install
+```
+
+### 2. Start Development Server
+
+```bash
+npm start
+```
+
+This will start the Expo development server. You can then:
+- Scan the QR code with Expo Go app (Android/iOS)
+- Press `a` to open in Android emulator
+- Press `i` to open in iOS simulator
+- Press `w` to open in web browser
+
+### 3. Run on Specific Platform
+
+```bash
+# Android
+npm run android
+
+# iOS
+npm run ios
+
+# Web
+npm run web
+```
+
+## Firebase Configuration
+
+### Firestore Security Rules
+
+The app requires specific Firestore security rules to function properly. Set these in the Firebase Console:
+
 1. Go to [Firebase Console](https://console.firebase.google.com/)
-2. Create a new project named "system-fitness"
-3. Enable Google Analytics (optional)
-
-### 2. Enable Authentication
-1. Go to Authentication > Sign-in method
-2. Enable **Email/Password**
-3. Enable **Google** sign-in
-4. Add your app's SHA-1 fingerprint for Android
-
-### 3. Setup Firestore Database
-1. Go to Firestore Database
-2. Create database in **production mode**
-3. Set up security rules:
+2. Select your project: `system-fitness-7a007`
+3. Navigate to **Firestore Database** → **Rules**
+4. Replace with the following rules:
 
 ```javascript
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-    // Users can only access their own data
+    // Users collection - users can only access their own data
     match /users/{userId} {
       allow read, write: if request.auth != null && request.auth.uid == userId;
     }
     
-    // Workouts can only be accessed by the owner
+    // Workouts collection - users can only access their own workouts
     match /workouts/{workoutId} {
-      allow read, write: if request.auth != null && 
-        request.auth.uid == resource.data.userId;
+      allow read: if request.auth != null && 
+        resource.data.userId == request.auth.uid;
+      allow write: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
+      allow create: if request.auth != null && 
+        request.resource.data.userId == request.auth.uid;
     }
   }
 }
 ```
 
-### 4. Configure Firebase for Flutter
-1. Install Firebase CLI: `npm install -g firebase-tools`
-2. Install FlutterFire CLI: `dart pub global activate flutterfire_cli`
-3. Run: `flutterfire configure`
-4. Select your Firebase project
-5. Select platforms (Android, iOS)
+5. Click **Publish**
 
-## Gemini AI Setup
+### Firebase Authentication
 
-### 1. Get Gemini API Key
-1. Go to [Google AI Studio](https://makersuite.google.com/app/apikey)
-2. Create a new API key
-3. Copy the API key
+Email/Password authentication is already enabled for this project. No additional configuration needed.
 
-### 2. Configure API Key
-1. Open `lib/screens/ai_coach/ai_coach_screen.dart`
-2. Replace `YOUR_GEMINI_API_KEY_HERE` with your actual API key
-3. **IMPORTANT**: For production, use environment variables or secure storage
+## Project Structure
 
-## Project Setup
-
-### 1. Clone and Install Dependencies
-```bash
-git clone <repository-url>
-cd system_fitness
-flutter pub get
+```
+src/
+├── components/       # Reusable components (ErrorBoundary)
+├── config/          # Firebase configuration
+├── constants/       # App constants and settings
+├── contexts/        # React contexts (Auth, User)
+├── models/          # Data models (User, Workout)
+├── navigation/      # Navigation setup
+├── screens/         # App screens
+└── services/        # API services (AI Coach, Workout, Notifications)
 ```
 
-### 2. Android Configuration
-1. Open `android/app/build.gradle`
-2. Ensure `minSdkVersion` is 21 or higher
-3. Add Google Services plugin (should be auto-configured by FlutterFire)
+## Features
 
-### 3. iOS Configuration
-1. Open `ios/Runner.xcworkspace` in Xcode
-2. Ensure iOS deployment target is 11.0 or higher
-3. Add GoogleService-Info.plist (should be auto-configured by FlutterFire)
+### ✅ Implemented
 
-### 4. Update Firebase Configuration Files
-Replace placeholder values in:
-- `android/app/google-services.json`
-- `ios/Runner/GoogleService-Info.plist`
-- `lib/firebase_options.dart`
-
-## Running the App
-
-### 1. Development Mode
-```bash
-flutter run
-```
-
-### 2. Build for Production
-```bash
-# Android
-flutter build apk --release
-
-# iOS
-flutter build ios --release
-```
-
-## Features Overview
-
-### ✅ Implemented Features
-- **Authentication**: Email/Password + Google Sign-In
+- **Authentication**: Email/Password sign-in and registration
 - **User Onboarding**: Complete profile setup with BMI calculation
 - **Level System**: XP-based progression (Level 1-100)
-- **Workout Generation**: Dynamic workouts based on user profile
-- **Workout Execution**: Real-time exercise tracking
+- **Dynamic Workout Generation**: Workouts adapt to user level, BMI, and goals
+- **Workout Execution**: Real-time exercise tracking with timer
+- **XP & Level-Up**: Automatic XP calculation and level progression
 - **Stat System**: STR, END, AGI, VIT, FOC progression
-- **Streak System**: Daily workout streaks with multipliers
-- **Penalty System**: Missed workout penalties
+- **Streak System**: Daily workout streaks with XP multipliers
 - **AI Coach**: Gemini-powered fitness advisor
+- **Push Notifications**: Daily reminders and missed workout warnings
 - **Solo Leveling UI**: Dark theme with system-style panels
 
-### 🔄 Core Mechanics
-- **XP Formula**: Base XP × Level Multiplier × Streak Bonus
-- **Level Scaling**: Exponential XP requirements (100 × 1.15^level)
-- **Workout Difficulty**: Scales with user level and BMI
-- **Stat Points**: 2 points per level up
-- **Streak Bonus**: 10% per consecutive day (max 50 days)
+### 🎮 Core Mechanics
 
-### 📱 Screens
-1. **Splash Screen**: System initialization animation
-2. **Authentication**: Login/Register with system styling
-3. **Onboarding**: Mandatory profile setup
-4. **Home**: Status overview with stats and current quest
-5. **Workout**: Quest management and execution
-6. **AI Coach**: Gemini-powered fitness advisor
-7. **Profile**: User stats and system information
+**XP Formula:**
+```
+Base XP × Completion % × (1 + Streak Bonus)
+Streak Bonus = min(streak × 0.1, 5.0)  // 10% per day, max 50 days
+```
+
+**Level Scaling:**
+```
+XP Required = 100 × (level × 1.15)
+```
+
+**Workout Difficulty:**
+- Level 1-10: Easy (foundation training)
+- Level 11-30: Medium (intermediate protocol)
+- Level 31-60: Hard (advanced training)
+- Level 61-100: Extreme (elite hunter protocol)
+
+**Stat Points:**
+- 2 stat points awarded per level-up
+- Can be allocated to: STR, END, AGI, VIT, FOC
 
 ## Customization
 
-### 1. Workout Exercises
-Edit `lib/services/workout_service.dart`:
+### Modify Workout Exercises
+
+Edit `src/services/WorkoutService.js`:
 - Add new exercises to `_selectExercisesForGoal()`
-- Modify XP values in `AppConstants.workoutXpBase`
+- Modify XP values in `src/constants/AppConstants.js`
 - Adjust difficulty scaling in `_scaleRepsForLevel()`
 
-### 2. Level System
-Edit `lib/core/constants/app_constants.dart`:
-- Modify `baseXpPerLevel` and `xpMultiplier`
-- Adjust `statPointsPerLevel`
-- Change `maxLevel` (currently 100)
+### Modify Level System
 
-### 3. UI Theme
-Edit `lib/core/theme/app_theme.dart`:
-- Modify color scheme
-- Adjust system panel styling
-- Change fonts and animations
+Edit `src/constants/AppConstants.js`:
+- `MAX_LEVEL`: Maximum level (default: 100)
+- `BASE_XP_PER_LEVEL`: Base XP required (default: 100)
+- `XP_MULTIPLIER`: Exponential scaling (default: 1.15)
+- `STAT_POINTS_PER_LEVEL`: Points per level (default: 2)
 
-### 4. AI Coach Prompts
-Edit `lib/services/ai_coach_service.dart`:
-- Customize system personality
-- Modify prompt templates
+### Modify Streak System
+
+Edit `src/constants/AppConstants.js`:
+- `STREAK_MULTIPLIER`: Bonus per day (default: 0.1 = 10%)
+- `MAX_STREAK_BONUS`: Maximum streak days (default: 50)
+
+### Modify AI Coach
+
+Edit `src/services/AICoachService.js`:
+- Customize prompt templates
+- Modify system personality
 - Add new AI features
 
-## Security Notes
+### Modify Notifications
 
-### 🔒 Production Checklist
-- [ ] Store API keys in environment variables
-- [ ] Enable Firebase App Check
-- [ ] Review Firestore security rules
-- [ ] Enable Firebase Authentication security features
-- [ ] Use ProGuard/R8 for Android release builds
-- [ ] Enable iOS code signing for App Store
-
-### 🛡️ Data Privacy
-- User data is stored securely in Firestore
-- Authentication handled by Firebase Auth
-- No sensitive data stored locally
-- GDPR compliant with user data deletion
+Edit `src/services/NotificationService.js`:
+- Change notification times
+- Customize notification messages
+- Add new notification types
 
 ## Troubleshooting
 
 ### Common Issues
-1. **Firebase not initialized**: Ensure `Firebase.initializeApp()` is called in `main.dart`
-2. **Google Sign-In fails**: Check SHA-1 fingerprint in Firebase console
-3. **Gemini API errors**: Verify API key and quota limits
-4. **Build failures**: Run `flutter clean` and `flutter pub get`
+
+**1. Firebase initialization error**
+- Ensure `google-services.json` is in the project root
+- Check Firebase configuration in `src/config/firebase.js`
+- Verify Firebase project is active in console
+
+**2. "Firestore permission denied"**
+- Set up Firestore security rules (see above)
+- Ensure user is authenticated before accessing Firestore
+- Check that userId matches auth.uid
+
+**3. Notifications not working**
+- Notifications require physical device or emulator with Google Play Services
+- Check notification permissions in device settings
+- Ensure `expo-notifications` is properly installed
+
+**4. App crashes on startup**
+- Run `npm install` to ensure all dependencies are installed
+- Clear cache: `npx expo start -c`
+- Check console for error messages
+
+**5. Workout not generating**
+- Check Firestore security rules
+- Verify user profile exists in Firestore
+- Check console for error messages
 
 ### Debug Commands
+
 ```bash
-# Check Flutter doctor
-flutter doctor
+# Clear Expo cache and restart
+npx expo start -c
 
-# Clean build cache
-flutter clean
+# Check for dependency issues
+npm install
 
-# Rebuild dependencies
-flutter pub get
+# View detailed logs
+npx expo start --dev-client
 
-# Check Firebase configuration
-flutterfire configure
+# Reset Metro bundler
+npx expo start --clear
+```
+
+## Testing
+
+### Manual Testing Checklist
+
+- [ ] Register new account
+- [ ] Complete onboarding
+- [ ] View home screen with stats
+- [ ] Generate daily workout
+- [ ] Complete workout and earn XP
+- [ ] Check for level-up
+- [ ] View stats screen
+- [ ] Ask AI Coach a question
+- [ ] Update profile
+- [ ] Logout and login again
+
+### Test Different Scenarios
+
+1. **New User Flow**: Register → Onboarding → Home
+2. **Workout Flow**: Generate → Execute → Complete → XP Award
+3. **Level-Up**: Complete workouts until level-up triggers
+4. **Streak**: Complete workouts on consecutive days
+5. **AI Coach**: Ask questions, generate diet plan
+
+## Production Deployment
+
+### Security Checklist
+
+- [ ] Move API keys to environment variables
+- [ ] Enable Firebase App Check
+- [ ] Review Firestore security rules
+- [ ] Enable rate limiting for AI Coach
+- [ ] Add input validation
+- [ ] Enable crash reporting (Sentry, etc.)
+
+### Build for Production
+
+```bash
+# Android APK
+eas build --platform android
+
+# iOS IPA
+eas build --platform ios
+
+# Note: Requires Expo Application Services (EAS) account
+```
+
+## API Keys & Environment Variables
+
+**Current Configuration:**
+- Firebase: Configured in `src/config/firebase.js`
+- Gemini AI: Hardcoded in `src/constants/AppConstants.js`
+
+**For Production:**
+Move sensitive keys to `.env` file and use `expo-constants`:
+
+```env
+FIREBASE_API_KEY=your_key_here
+GEMINI_API_KEY=your_key_here
 ```
 
 ## Support
 
-For issues and questions:
-1. Check Flutter documentation
-2. Review Firebase documentation
-3. Check Gemini AI documentation
-4. Create GitHub issue with detailed error logs
+For issues:
+1. Check this documentation
+2. Review error messages in console
+3. Check Firebase Console for backend errors
+4. Verify Firestore security rules are set correctly
+
+## Tech Stack
+
+- **Frontend**: React Native 0.81.5
+- **Framework**: Expo SDK 54
+- **Backend**: Firebase (Auth + Firestore)
+- **AI**: Google Gemini API
+- **Navigation**: React Navigation 6
+- **Notifications**: expo-notifications
 
 ---
 
-**SYSTEM FITNESS** - Solo Leveling Inspired Fitness Application
-Built with Flutter, Firebase, and Gemini AI
+**AwakenFit** - Solo Leveling Inspired Fitness Application  
+Built with React Native, Expo, Firebase, and Gemini AI

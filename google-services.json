@@ -1,0 +1,39 @@
+{
+  "project_info": {
+    "project_number": "37164249804",
+    "project_id": "system-fitness-7a007",
+    "storage_bucket": "system-fitness-7a007.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:37164249804:android:7a387ce2dc7d5d5a358869",
+        "android_client_info": {
+          "package_name": "com.awakenfit.app"
+        }
+      },
+      "oauth_client": [
+        {
+          "client_id": "37164249804-dlbrrjso26mc8t4gssm1probtrukfa0j.apps.googleusercontent.com",
+          "client_type": 3
+        }
+      ],
+      "api_key": [
+        {
+          "current_key": "AIzaSyDhE9n0VHfAPTwluy5944WqAt7gFsVaAsE"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": [
+            {
+              "client_id": "37164249804-dlbrrjso26mc8t4gssm1probtrukfa0j.apps.googleusercontent.com",
+              "client_type": 3
+            }
+          ]
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

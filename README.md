@@ -1,36 +1,73 @@
-# SYSTEM FITNESS - Solo Leveling Inspired Mobile App
+# AwakenFit - Solo Leveling Inspired Fitness App
 
-A mobile fitness application that gamifies workouts using Solo Leveling's progression system mechanics.
+A React Native fitness application inspired by the "System" mechanics from Solo Leveling, built with Expo.
 
-## Core Features
-- **SYSTEM-based leveling** (Level 1-100)
-- **Dynamic workout generation** based on user stats
-- **AI Coach** powered by Gemini API
-- **Penalty system** for missed workouts
-- **Real-time stat progression** (STR, END, AGI, VIT, FOC)
-- **XP-based advancement** with streak multipliers
+## Features
+
+- **Level System**: Progress from Level 1 to 100 with XP-based advancement
+- **Authentication**: Email/password and Google Sign-In
+- **User Onboarding**: BMI calculation and fitness goal setting
+- **AI Coach**: Personalized fitness advice using Gemini AI
+- **Streak System**: Track workout consistency with bonuses
+- **Stats Tracking**: Monitor your fitness attributes (STR, END, AGI, VIT, FOC)
+- **Solo Leveling Theme**: Dark UI with system-like notifications
 
 ## Tech Stack
-- **Frontend**: Flutter
-- **Backend**: Firebase (Auth, Firestore, Cloud Functions)
-- **AI**: Gemini API
-- **Notifications**: Firebase Cloud Messaging
+
+- **Frontend**: React Native with Expo
+- **Backend**: Firebase (Authentication, Firestore)
+- **AI**: Google Gemini API
+- **Navigation**: React Navigation
+- **Styling**: React Native StyleSheet with Linear Gradients
+
+## Setup Instructions
+
+1. **Install Dependencies**
+   ```bash
+   npm install
+   ```
+
+2. **Start Development Server**
+   ```bash
+   npm start
+   ```
+
+3. **Run on Device**
+   - Install Expo Go app on your phone
+   - Scan the QR code from the terminal
+   - Or use `npm run android` / `npm run ios` for simulators
+
+## Firebase Configuration
+
+The app is configured with Firebase project `system-fitness-7a007`:
+- Authentication enabled
+- Firestore database
+- Package name: `com.awakenfit.app`
+
+## AI Integration
+
+Uses Google Gemini API for personalized fitness coaching:
+- Workout advice based on user profile
+- Diet plan generation
+- Fitness question answering
+- Motivational messages
 
 ## Project Structure
+
 ```
-lib/
-├── core/           # Core utilities, constants, themes
-├── models/         # Data models
-├── services/       # Firebase, API services
-├── controllers/    # State management
-├── screens/        # UI screens
-├── widgets/        # Reusable components
-└── main.dart       # App entry point
+src/
+├── config/          # Firebase configuration
+├── constants/       # App constants and settings
+├── contexts/        # React contexts (Auth, User)
+├── models/          # Data models (User, Workout)
+├── navigation/      # Navigation setup
+├── screens/         # App screens
+└── services/        # API services (AI Coach)
 ```
 
-## Getting Started
-1. Clone repository
-2. Run `flutter pub get`
-3. Configure Firebase project
-4. Add Gemini API key to environment
-5. Run `flutter run`
+## Development Notes
+
+- Converted from Flutter to React Native for better development experience
+- Maintains all original Solo Leveling system mechanics
+- Uses Expo for simplified development and deployment
+- Firebase integration preserved from original Flutter version
