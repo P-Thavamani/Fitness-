@@ -1,13 +1,78 @@
 import { AppConstants } from '../constants/AppConstants';
 import { Exercise, WorkoutModel } from '../models/WorkoutModel';
-import { collection, addDoc, query, where, getDocs, orderBy, limit } from 'firebase/firestore';
+import { collection, addDoc, query, where, getDocs, getDoc, orderBy, limit, doc, updateDoc, deleteDoc } from 'firebase/firestore';
 import { db } from '../config/firebase';
 
 export class WorkoutService {
     /**
+     * Check if the user missed their last scheduled workout
+     */
+    static async hasMissedWorkout(userId) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+
+        const q = query(
+            collection(db, 'workouts'),
+            where('userId', '==', userId),
+            orderBy('scheduledFor', 'desc'),
+            limit(1)
+        );
+        const querySnapshot = await getDocs(q);
+        if (querySnapshot.empty) return false;
+
+        const lastWorkout = WorkoutModel.fromFirestore(querySnapshot.docs[0]);
+
+        // If the last generated workout was scheduled before today and was NOT completed, they missed it.
+        if (lastWorkout.scheduledFor < today && !lastWorkout.isCompleted) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
      * Generate a daily workout based on user profile
      */
     static async generateDailyWorkout(userProfile) {
+        const hasPenalty = await this.hasMissedWorkout(userProfile.uid);
+
+        if (hasPenalty) {
+            let targetVal = 50;
+            if (userProfile.activityLevel === 'Intermediate' || userProfile.level > 10) targetVal = 75;
+            if (userProfile.activityLevel === 'Advanced' || userProfile.level > 25) targetVal = 100;
+
+            const penaltyExercises = AppConstants.PENALTY_EXERCISES.map(exerciseName => {
+                return new Exercise({
+                    name: exerciseName,
+                    type: 'reps',
+                    targetValue: targetVal,
+                    sets: 1,
+                    repsPerSet: targetVal,
+                    xpReward: 0,
+                    difficulty: 'medium',
+                    description: 'SYSTEM PENALTY - COMPLETE TO RESUME NORMAL TRAINING'
+                });
+            });
+
+            const workout = new WorkoutModel({
+                id: null,
+                userId: userProfile.uid,
+                title: 'SYSTEM PENALTY - OVERRIDE PROTOCOL',
+                description: 'PENALTY ASSIGNED FOR MISSED QUEST. CLEAR PENALTIES TO RESTORE ACCESS TO NORMAL TRAINING.',
+                exercises: penaltyExercises,
+                totalXpReward: 0,
+                estimatedDuration: 15,
+                difficulty: 'hard',
+                category: 'penalty',
+                scheduledFor: new Date(),
+                fitnessGoal: userProfile.fitnessGoal || null,
+            });
+
+            const docRef = await addDoc(collection(db, 'workouts'), workout.toFirestore());
+            workout.id = docRef.id;
+            return workout;
+        }
+
         const exercises = this._selectExercisesForGoal(
             userProfile.fitnessGoal,
             userProfile.level,
@@ -22,9 +87,21 @@ export class WorkoutService {
                 userProfile.activityLevel
             );
 
+            let sets = 1;
+            let repsPerSet = scaledReps;
+            if (exercise.type === 'reps' && scaledReps > 20) {
+                sets = Math.ceil(scaledReps / 20);
+                repsPerSet = Math.ceil(scaledReps / sets);
+            } else if (exercise.type === 'time' && scaledReps > 60) {
+                sets = Math.ceil(scaledReps / 60);
+                repsPerSet = Math.ceil(scaledReps / sets);
+            }
+
             return new Exercise({
                 ...exercise,
                 targetValue: scaledReps,
+                sets,
+                repsPerSet,
                 xpReward: this._calculateExerciseXp(exercise.name, scaledReps, userProfile.level)
             });
         });
@@ -32,11 +109,12 @@ export class WorkoutService {
         const totalXp = WorkoutModel.calculateTotalXp(scaledExercises);
         const duration = WorkoutModel.calculateDuration(scaledExercises);
         const difficulty = this._calculateWorkoutDifficulty(userProfile.level);
+        const baseTitle = this._generateWorkoutTitle(userProfile.fitnessGoal, userProfile.level);
 
         const workout = new WorkoutModel({
-            id: null, // Will be set when saved to Firestore
+            id: null,
             userId: userProfile.uid,
-            title: this._generateWorkoutTitle(userProfile.fitnessGoal, userProfile.level),
+            title: baseTitle,
             description: this._generateWorkoutDescription(userProfile.fitnessGoal, userProfile.level),
             exercises: scaledExercises,
             totalXpReward: totalXp,
@@ -44,13 +122,55 @@ export class WorkoutService {
             difficulty,
             category: this._getCategoryForGoal(userProfile.fitnessGoal),
             scheduledFor: new Date(),
+            fitnessGoal: userProfile.fitnessGoal || null,
         });
 
-        // Save to Firestore
         const docRef = await addDoc(collection(db, 'workouts'), workout.toFirestore());
         workout.id = docRef.id;
 
         return workout;
+    }
+
+    /**
+     * Clears penalty and safely seals missed workouts
+     */
+    static async clearPenalty(userId) {
+        try {
+            const today = new Date();
+            today.setHours(0, 0, 0, 0);
+            const tomorrow = new Date(today);
+            tomorrow.setDate(tomorrow.getDate() + 1);
+
+            const qAll = query(
+                collection(db, 'workouts'),
+                where('userId', '==', userId)
+            );
+
+            const snap = await getDocs(qAll);
+            const updatePromises = [];
+            const deletePromises = [];
+
+            snap.docs.forEach(d => {
+                const data = d.data();
+                if (!data.scheduledFor) return;
+
+                const dDate = data.scheduledFor.toDate ? data.scheduledFor.toDate() : new Date(data.scheduledFor);
+
+                // Delete today's penalty objects to unblock Quest generation
+                if (dDate >= today && dDate < tomorrow && data.category === 'penalty') {
+                    deletePromises.push(deleteDoc(d.ref));
+                }
+
+                // Complete anything missing in the past to halt endless penalty generation
+                if (dDate < today && !data.isCompleted) {
+                    updatePromises.push(updateDoc(d.ref, { isCompleted: true, penaltyCleared: true }));
+                }
+            });
+
+            await Promise.all([...deletePromises, ...updatePromises]);
+        } catch (e) {
+            console.error('Safe ClearPenalty Failed:', e);
+        }
     }
 
     /**
@@ -77,6 +197,170 @@ export class WorkoutService {
         }
 
         return null;
+    }
+
+    /**
+     * Get aggregated workout stats for a user
+     */
+    static async getWorkoutStats(userId) {
+        try {
+            const q = query(
+                collection(db, 'workouts'),
+                where('userId', '==', userId),
+                orderBy('scheduledFor', 'desc')
+            );
+
+            const querySnapshot = await getDocs(q);
+            const allWorkouts = querySnapshot.docs.map(doc => WorkoutModel.fromFirestore(doc));
+
+            let totalWorkouts = 0;
+            let totalTime = 0;
+            let calories = 0;
+            let recentActivity = [];
+
+            // Weekly progress prep (last 7 days including today)
+            const days = ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'];
+            const today = new Date();
+            const weeklyProgress = [];
+
+            for (let i = 6; i >= 0; i--) {
+                const date = new Date(today);
+                date.setDate(today.getDate() - i);
+                date.setHours(0, 0, 0, 0);
+                weeklyProgress.push({
+                    day: days[date.getDay()],
+                    dateStr: date.toISOString().split('T')[0],
+                    completed: false,
+                    value: 0
+                });
+            }
+
+            allWorkouts.forEach(w => {
+                // Keep the global time/calorie calculation tied to full workflow success
+                if (w.isCompleted) {
+                    if (w.category !== 'penalty') {
+                        totalWorkouts++;
+                        totalTime += w.estimatedDuration || 15;
+                        calories += (w.estimatedDuration || 15) * 8; // approx 8 kcal/min
+                    }
+                }
+
+                // For Recent Activity, map individual granular exercise accomplishments instead of overall quests
+                if (w.category !== 'penalty') {
+                    const exercises = w.exercises || [];
+                    const completedReps = w.completedReps || {};
+
+                    exercises.forEach(ex => {
+                        const target = ex.targetValue || 0;
+                        const logged = completedReps[ex.name] || 0;
+
+                        if (logged >= target && logged > 0) {
+                            // Render specific individual completion timestamps securely decoupled from overarching quests
+                            let exactMicrostamp = w.scheduledFor;
+                            if (w.exerciseTimestamps && w.exerciseTimestamps[ex.name]) {
+                                const et = w.exerciseTimestamps[ex.name];
+                                exactMicrostamp = et.toDate ? et.toDate() : new Date(et);
+                            } else if (w.updatedAt) {
+                                exactMicrostamp = w.updatedAt;
+                            } else if (w.completedAt) {
+                                exactMicrostamp = w.completedAt;
+                            }
+
+                            recentActivity.push({
+                                id: `${w.id}_${ex.name}`,
+                                title: ex.name.replace(/_/g, ' ').toUpperCase(),
+                                date: exactMicrostamp,
+                                xp: ex.xpReward || 50
+                            });
+                        }
+                    });
+                }
+
+                // Check if this workout falls within the last 7 days
+                const wDate = new Date(w.scheduledFor);
+                wDate.setHours(0, 0, 0, 0);
+                const wDateStr = wDate.toISOString().split('T')[0];
+
+                const weekDay = weeklyProgress.find(d => d.dateStr === wDateStr);
+                if (weekDay) {
+                    const p = Math.round(w.completionPercentage * 100);
+                    if (p > weekDay.value) {
+                        weekDay.value = p;
+                        weekDay.completed = w.isCompleted;
+                    }
+                }
+            });
+
+            const achievements = [];
+            if (totalWorkouts > 0) achievements.push({ icon: 'trophy', name: 'FIRST QUEST', color: '#FF9800' });
+            if (totalWorkouts >= 5) achievements.push({ icon: 'fitness', name: 'IRON WILL', color: '#4A90E2' });
+            if (totalTime >= 120) achievements.push({ icon: 'time', name: 'TIME MASTER', color: '#00FFE5' });
+            if (calories >= 1000) achievements.push({ icon: 'flame', name: 'CALORIE BURNER', color: '#FF1744' });
+
+            // Sort recent activity by date descending and limit to top 5 most recent micro-achievements
+            recentActivity.sort((a, b) => {
+                const dateA = new Date(a.date).getTime();
+                const dateB = new Date(b.date).getTime();
+                return dateB - dateA;
+            });
+            recentActivity = recentActivity.slice(0, 5);
+
+            return {
+                totalWorkouts,
+                totalTime,
+                avgDuration: totalWorkouts > 0 ? Math.round(totalTime / totalWorkouts) : 0,
+                calories: Math.round(calories),
+                weeklyProgress,
+                recentActivity,
+                achievements
+            };
+        } catch (error) {
+            console.error('Error fetching workout stats:', error);
+            return null;
+        }
+    }
+
+    /**
+     * Updates an exercise's progress inside the active workout and calculates full completion
+     */
+    static async updateWorkoutExercise(workoutId, exerciseName, completedValue) {
+        try {
+            const workoutRef = doc(db, 'workouts', workoutId);
+            const workoutSnap = await getDoc(workoutRef);
+
+            const updateData = {
+                [`completedReps.${exerciseName}`]: completedValue,
+                [`exerciseTimestamps.${exerciseName}`]: new Date(),
+                updatedAt: new Date()
+            };
+
+            if (workoutSnap.exists()) {
+                const data = workoutSnap.data();
+                const exercises = data.exercises || [];
+                const currentReps = data.completedReps || {};
+
+                // Simulate the update to check if 100% of all exercises are fulfilled
+                currentReps[exerciseName] = completedValue;
+
+                const isFullyComplete = exercises.every(ex => {
+                    const target = ex.targetValue || 0;
+                    const logged = currentReps[ex.name] || 0;
+                    return logged >= target;
+                });
+
+                if (isFullyComplete) {
+                    updateData.isCompleted = true;
+                    updateData.completedAt = new Date();
+                    updateData.actualXpEarned = data.totalXpReward;
+                }
+            }
+
+            await updateDoc(workoutRef, updateData);
+            return true;
+        } catch (error) {
+            console.error('Error updating workout exercise:', error);
+            return false;
+        }
     }
 
     /**
@@ -234,6 +518,11 @@ export class WorkoutService {
      * Calculate XP for individual exercise
      */
     static _calculateExerciseXp(exerciseName, scaledValue, level) {
+        if (exerciseName === 'running' || exerciseName === 'plank') {
+            // Time-based scaling: Grant 1 XP precisely per 20 seconds of sustained time
+            return Math.max(1, Math.round(scaledValue / 20));
+        }
+
         const baseXp = AppConstants.WORKOUT_XP_BASE[exerciseName] || 5;
 
         // XP scales with difficulty (reps/time) and level
@@ -251,6 +540,40 @@ export class WorkoutService {
         if (level < 30) return 'medium';
         if (level < 60) return 'hard';
         return 'extreme';
+    }
+
+    /**
+     * Delete ALL workouts scheduled for today (cleanup for duplicates/preference changes)
+     */
+    static async deleteTodaysWorkouts(userId) {
+        const today = new Date();
+        today.setHours(0, 0, 0, 0);
+        const tomorrow = new Date(today);
+        tomorrow.setDate(tomorrow.getDate() + 1);
+
+        const q = query(
+            collection(db, 'workouts'),
+            where('userId', '==', userId),
+            where('scheduledFor', '>=', today),
+            where('scheduledFor', '<', tomorrow)
+        );
+
+        const querySnapshot = await getDocs(q);
+        const deletePromises = querySnapshot.docs.map(docSnapshot => deleteDoc(docSnapshot.ref));
+        await Promise.all(deletePromises);
+        console.log(`[WorkoutService] Deleted ${deletePromises.length} old/duplicate workouts for today.`);
+    }
+
+    /**
+     * Delete a workout by ID
+     */
+    static async deleteWorkout(workoutId) {
+        try {
+            await deleteDoc(doc(db, 'workouts', workoutId));
+        } catch (error) {
+            console.error('Error deleting workout:', error);
+            throw error;
+        }
     }
 
     /**

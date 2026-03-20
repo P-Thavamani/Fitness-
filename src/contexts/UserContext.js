@@ -15,18 +15,29 @@ export const useUser = () => {
 };
 
 export const UserProvider = ({ children }) => {
-  const { user } = useAuth();
+  const { user, loading: authLoading } = useAuth();
   const [userProfile, setUserProfile] = useState(null);
   const [loading, setLoading] = useState(true);
+  const [checkedUid, setCheckedUid] = useState(null); // Tracks which user's profile we have finished checking
+
+  // We are "loading" the profile if the state says loading, OR if a user exists
+  // but we haven't finished querying the database to set userProfile or confirm it doesn't exist.
+  const isProfileLoading = loading || (!!user && user.uid !== checkedUid);
 
   useEffect(() => {
+    // Wait until auth state is fully resolved before loading profile
+    if (authLoading) return;
+
     if (user) {
-      loadUserProfile();
+      if (user.uid !== checkedUid) {
+        loadUserProfile();
+      }
     } else {
       setUserProfile(null);
+      setCheckedUid(null);
       setLoading(false);
     }
-  }, [user]);
+  }, [user, authLoading, checkedUid]);
 
   const loadUserProfile = async () => {
     try {
@@ -43,14 +54,13 @@ export const UserProvider = ({ children }) => {
       console.error('Error loading user profile:', error);
       setUserProfile(null);
     } finally {
+      setCheckedUid(user.uid);
       setLoading(false);
     }
   };
 
   const createUserProfile = async (profileData) => {
     try {
-      setLoading(true);
-      
       // Calculate BMI and category
       const bmi = UserModel.calculateBmi(profileData.weight, profileData.height);
       const bmiCategory = UserModel.getBmiCategory(bmi);
@@ -69,8 +79,6 @@ export const UserProvider = ({ children }) => {
     } catch (error) {
       console.error('Error creating user profile:', error);
       return { success: false, error: error.message };
-    } finally {
-      setLoading(false);
     }
   };
 
@@ -88,13 +96,7 @@ export const UserProvider = ({ children }) => {
         updatedData.bmiCategory = UserModel.getBmiCategory(updatedData.bmi);
       }
 
-      await updateDoc(doc(db, 'users', user.uid), updatedData);
-      
-      // Update local state
-      const updatedProfile = { ...userProfile, ...updatedData };
-      setUserProfile(updatedProfile);
-      
-      return { success: true };
+      return updateProfile(updatedData);
     } catch (error) {
       console.error('Error updating user profile:', error);
       return { success: false, error: error.message };
@@ -110,12 +112,14 @@ export const UserProvider = ({ children }) => {
       let availableStatPoints = userProfile.availableStatPoints;
       let leveledUp = false;
 
-      // Check for level up
-      while (newXp >= userProfile.xpToNextLevel && newLevel < 100) {
-        newXp -= userProfile.xpToNextLevel;
+      // Fix: recalculate xpToNextLevel for EACH new level, not using stale value
+      let xpNeeded = UserModel.calculateXpForLevel(newLevel);
+      while (newXp >= xpNeeded && newLevel < 100) {
+        newXp -= xpNeeded;
         newLevel++;
         availableStatPoints += 2; // 2 stat points per level
         leveledUp = true;
+        xpNeeded = UserModel.calculateXpForLevel(newLevel); // recalculate for next level
       }
 
       const updates = {
@@ -128,12 +132,25 @@ export const UserProvider = ({ children }) => {
 
       await updateDoc(doc(db, 'users', user.uid), updates);
       
-      const updatedProfile = { ...userProfile, ...updates };
-      setUserProfile(updatedProfile);
+      setUserProfile(prev => ({ ...prev, ...updates }));
       
       return { success: true, leveledUp, newLevel };
     } catch (error) {
       console.error('Error adding XP:', error);
+      return { success: false, error: error.message };
+    }
+  };
+
+  const updateStats = async (statUpdates) => {
+    try {
+      if (!userProfile) return { success: false, error: 'No user profile found' };
+      const newStats = { ...userProfile.stats, ...statUpdates };
+      const updates = { stats: newStats, updatedAt: new Date() };
+      await updateDoc(doc(db, 'users', user.uid), updates);
+      setUserProfile(prev => ({ ...prev, stats: newStats }));
+      return { success: true };
+    } catch (error) {
+      console.error('Error updating stats:', error);
       return { success: false, error: error.message };
     }
   };
@@ -178,8 +195,7 @@ export const UserProvider = ({ children }) => {
 
       await updateDoc(doc(db, 'users', user.uid), updates);
       
-      const updatedProfile = { ...userProfile, ...updates };
-      setUserProfile(updatedProfile);
+      setUserProfile(prev => ({ ...prev, ...updates }));
       
       return { success: true, newStreak };
     } catch (error) {
@@ -190,10 +206,11 @@ export const UserProvider = ({ children }) => {
 
   const value = {
     userProfile,
-    loading,
+    loading: isProfileLoading,
     createUserProfile,
     updateUserProfile,
     addXp,
+    updateStats,
     updateStreak,
     refreshProfile: loadUserProfile,
   };

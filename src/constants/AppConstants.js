@@ -59,5 +59,5 @@ export const AppConstants = {
   ],
 
   // Gemini AI API Key
-  GEMINI_API_KEY: 'AIzaSyAnjd6jSywFuYlNwBZ4sjT8JQNGQNOo8hc'
+  GEMINI_API_KEY: process.env.EXPO_PUBLIC_GEMINI_API_KEY
 };

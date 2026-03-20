@@ -1,151 +1,160 @@
-import React, { useEffect, useState } from 'react';
+import React from 'react';
 import {
-  View,
-  Text,
-  StyleSheet,
-  ScrollView,
-  TouchableOpacity,
+  View, Text, StyleSheet, ScrollView, TouchableOpacity,
 } from 'react-native';
-import { Ionicons, MaterialCommunityIcons } from '@expo/vector-icons';
+import { MaterialIcons } from '@expo/vector-icons';
 import { useUser } from '../contexts/UserContext';
-import CyberCard from '../components/CyberCard';
-import ProgressBar from '../components/ProgressBar';
-import CyberButton from '../components/CyberButton';
 import BottomNavigation from '../components/BottomNavigation';
+import ProgressBar from '../components/ProgressBar';
 import theme from '../constants/theme';
 
 export default function HomeScreen({ navigation }) {
   const { userProfile } = useUser();
-  const [timeRemaining, setTimeRemaining] = useState(86400); // 24 hours in seconds
 
-  useEffect(() => {
-    const timer = setInterval(() => {
-      setTimeRemaining(prev => (prev > 0 ? prev - 1 : 86400));
-    }, 1000);
-    return () => clearInterval(timer);
-  }, []);
+  if (!userProfile) {
+    return (
+      <View style={styles.container}>
+        <View style={styles.loadingContainer}>
+          <Text style={styles.loadingText}>LOADING PLAYER DATA...</Text>
+        </View>
+        <BottomNavigation navigation={navigation} activeScreen="Home" />
+      </View>
+    );
+  }
 
-  if (!userProfile) return null;
+  const xpCurrent = userProfile.currentXp || 0;
+  const xpMax = userProfile.xpToNextLevel || 500;
+  const xpProgress = xpMax > 0 ? xpCurrent / xpMax : 0;
 
-  const hours = Math.floor(timeRemaining / 3600);
-  const minutes = Math.floor((timeRemaining % 3600) / 60);
-  const seconds = timeRemaining % 60;
-
-  // Mock quest data - in real app, this would come from WorkoutService
-  const questObjectives = [
-    { name: 'PUSH-UPS', current: 0, target: 100, xp: 100, completed: false, icon: 'arm-flex' },
-    { name: 'SIT-UPS', current: 0, target: 100, xp: 80, completed: false, icon: 'human' },
-    { name: 'SQUATS', current: 50, target: 100, xp: 90, completed: false, icon: 'dumbbell' },
-    { name: 'PLANK', current: 60, target: 60, xp: 120, completed: true, icon: 'timer-outline' },
+  const attributes = [
+    { key: 'STR', label: 'Strength', icon: 'fitness-center', value: userProfile.stats?.STR || 10 },
+    { key: 'VIT', label: 'Vitality', icon: 'favorite', value: userProfile.stats?.VIT || 10 },
+    { key: 'AGI', label: 'Agility', icon: 'directions-run', value: userProfile.stats?.AGI || 10 },
+    { key: 'INT', label: 'Intelligence', icon: 'psychology', value: userProfile.stats?.INT || 10 },
+    { key: 'PER', label: 'Perception', icon: 'visibility', value: userProfile.stats?.PER || 10 },
+    { key: 'END', label: 'Endurance', icon: 'loop', value: userProfile.stats?.END || 10 },
   ];
 
-  const totalProgress = questObjectives.reduce((acc, obj) => acc + (obj.current / obj.target), 0) / questObjectives.length;
+  const bmi = userProfile.weight && userProfile.height
+    ? (userProfile.weight / ((userProfile.height / 100) ** 2)).toFixed(1)
+    : '--';
 
   return (
     <View style={styles.container}>
+      {/* Manual corner brackets - no Fragment */}
+      <View style={styles.cornerTL} />
+      <View style={styles.cornerTR} />
+      <View style={styles.cornerBL} />
+      <View style={styles.cornerBR} />
+
       <ScrollView contentContainerStyle={styles.scrollContent}>
-        {/* Quest Header */}
-        <View style={styles.questHeader}>
-          <Text style={styles.systemLabel}>SYSTEM NOTIFICATION</Text>
-          <Text style={styles.questTitle}>DAILY QUEST</Text>
-          <Text style={styles.questSubtitle}>PREPARATIONS TO BECOME STRONG</Text>
-
-          {/* Countdown Timer */}
-          <View style={styles.timerContainer}>
-            <View style={styles.timerBox}>
-              <Text style={styles.timerValue}>{String(hours).padStart(2, '0')}</Text>
-            </View>
-            <Text style={styles.timerSeparator}>:</Text>
-            <View style={styles.timerBox}>
-              <Text style={styles.timerValue}>{String(minutes).padStart(2, '0')}</Text>
-            </View>
-            <Text style={styles.timerSeparator}>:</Text>
-            <View style={styles.timerBox}>
-              <Text style={styles.timerValue}>{String(seconds).padStart(2, '0')}</Text>
-            </View>
+        {/* Top bar */}
+        <View style={styles.topBar}>
+          <Text style={styles.systemText}>SYSTEM STATUS</Text>
+          <View style={styles.onlineRow}>
+            <View style={styles.onlineDot} />
+            <Text style={styles.onlineText}>ONLINE</Text>
           </View>
         </View>
 
-        {/* Global Progress */}
-        <View style={styles.progressSection}>
-          <View style={styles.progressHeader}>
-            <Text style={styles.progressLabel}>GLOBAL PROGRESS</Text>
-            <Text style={styles.progressPercentage}>{Math.round(totalProgress * 100)}%</Text>
+        {/* Player Identity — tap to edit */}
+        <TouchableOpacity
+          style={styles.playerCard}
+          onPress={() => navigation.navigate('EditProfile')}
+          activeOpacity={0.8}
+        >
+          <View style={styles.avatarRing}>
+            <MaterialIcons name="person" size={48} color={theme.colors.primary} />
           </View>
-          <ProgressBar progress={totalProgress} height={10} />
-        </View>
-
-        {/* Quest Objectives */}
-        <Text style={styles.sectionTitle}>QUEST OBJECTIVES</Text>
-        <View style={styles.objectivesList}>
-          {questObjectives.map((objective, index) => (
-            <TouchableOpacity
-              key={index}
-              onPress={() => navigation.navigate('QuestDetail', { quest: objective })}
-              activeOpacity={0.7}
-            >
-              <CyberCard variant="bordered" style={styles.objectiveCard}>
-                <View style={styles.objectiveHeader}>
-                  <View style={styles.objectiveLeft}>
-                    <MaterialCommunityIcons
-                      name={objective.icon}
-                      size={32}
-                      color={objective.completed ? theme.colors.success : theme.colors.primary}
-                    />
-                    <View style={styles.objectiveInfo}>
-                      <Text style={styles.objectiveName}>{objective.name}</Text>
-                      <Text style={styles.objectiveProgress}>
-                        {objective.current} / {objective.target}
-                      </Text>
-                    </View>
-                  </View>
-                  <View style={styles.objectiveRight}>
-                    <Text style={styles.objectiveXp}>+{objective.xp} XP</Text>
-                    {objective.completed && (
-                      <Ionicons name="checkmark-circle" size={24} color={theme.colors.success} />
-                    )}
-                  </View>
-                </View>
-                <ProgressBar
-                  progress={objective.current / objective.target}
-                  height={8}
-                  color={objective.completed ? theme.colors.success : theme.colors.primary}
-                />
-              </CyberCard>
-            </TouchableOpacity>
-          ))}
-        </View>
-
-        {/* Rewards Section */}
-        <View style={styles.rewardsSection}>
-          <Text style={styles.rewardsLabel}>REWARDS</Text>
-          <View style={styles.rewardsIcons}>
-            <View style={styles.rewardBox}>
-              <Ionicons name="trophy" size={32} color={theme.colors.warning} />
-            </View>
-            <View style={styles.rewardBox}>
-              <Ionicons name="star" size={32} color={theme.colors.primary} />
-            </View>
-            <View style={styles.rewardBox}>
-              <Ionicons name="gift" size={32} color={theme.colors.success} />
+          <View style={styles.playerInfo}>
+            <Text style={styles.playerName}>{(userProfile.name || 'PLAYER').toUpperCase()}</Text>
+            <Text style={styles.playerRank}>E-Rank Hunter</Text>
+            <View style={styles.editBadge}>
+              <MaterialIcons name="edit" size={11} color={theme.colors.primary} />
+              <Text style={styles.editBadgeText}>EDIT PROFILE</Text>
             </View>
           </View>
-        </View>
+          <MaterialIcons name="chevron-right" size={20} color="rgba(74,144,226,0.4)" />
+        </TouchableOpacity>
 
-        <CyberButton
-          title="ACCEPT REWARD"
-          variant="filled"
-          onPress={() => navigation.navigate('Workout')}
-          style={styles.acceptButton}
-        />
-
-        {/* Warning */}
-        <View style={styles.warningFooter}>
-          <Ionicons name="warning-outline" size={16} color={theme.colors.error} />
-          <Text style={styles.warningText}>
-            FAILURE TO COMPLETE QUEST WILL RESULT IN PENALTY WORKOUT
+        {/* Level + XP */}
+        <View style={styles.levelCard}>
+          <View style={styles.levelRow}>
+            <Text style={styles.levelLabel}>LEVEL</Text>
+            <Text style={styles.levelValue}>LV. {userProfile.level || 1}</Text>
+          </View>
+          <View style={styles.xpRow}>
+            <Text style={styles.xpLabel}>Experience</Text>
+            <Text style={styles.xpValue}>{xpCurrent} / {xpMax} EXP</Text>
+          </View>
+          <ProgressBar progress={xpProgress} height={6} style={styles.xpBar} />
+          <Text style={styles.xpNotice}>
+            System notification: {xpMax - xpCurrent} XP required to level up
           </Text>
         </View>
+
+        {/* Quest Alert */}
+        <TouchableOpacity
+          style={styles.questAlert}
+          onPress={() => navigation.navigate('Quests')}
+          activeOpacity={0.7}
+        >
+          <MaterialIcons name="warning" size={18} color={theme.colors.warning} />
+          <View style={styles.questAlertText}>
+            <Text style={styles.questAlertTitle}>DAILY QUEST AVAILABLE</Text>
+            <Text style={styles.questAlertSub}>Incomplete objectives detected • Tap to view</Text>
+          </View>
+          <MaterialIcons name="chevron-right" size={18} color={theme.colors.primary} />
+        </TouchableOpacity>
+
+        {/* Physical Index */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>PHYSICAL INDEX (BMI)</Text>
+        </View>
+        <View style={styles.physicalGrid}>
+          <View style={styles.physicalCard}>
+            <Text style={styles.physicalLabel}>BMI</Text>
+            <Text style={styles.physicalValue}>{bmi}</Text>
+          </View>
+          <View style={[styles.physicalCard, styles.physicalCardMid]}>
+            <Text style={styles.physicalLabel}>HEIGHT</Text>
+            <Text style={styles.physicalValue}>{userProfile.height || '--'} cm</Text>
+          </View>
+          <View style={styles.physicalCard}>
+            <Text style={styles.physicalLabel}>WEIGHT</Text>
+            <Text style={styles.physicalValue}>{userProfile.weight || '--'} kg</Text>
+          </View>
+        </View>
+
+        {/* Streak */}
+        <View style={styles.streakCard}>
+          <MaterialIcons name="local-fire-department" size={24} color={theme.colors.warning} />
+          <View style={styles.streakInfo}>
+            <Text style={styles.streakValue}>{userProfile.currentStreak || 0} Day Streak</Text>
+            <Text style={styles.streakSub}>Keep going! Don't break the chain</Text>
+          </View>
+        </View>
+
+        {/* Attributes */}
+        <View style={styles.sectionHeader}>
+          <Text style={styles.sectionTitle}>ATTRIBUTES</Text>
+        </View>
+        {attributes.map((attr) => (
+          <View key={attr.key} style={styles.attrRow}>
+            <MaterialIcons name={attr.icon} size={16} color={theme.colors.primary} />
+            <Text style={styles.attrKey}>{attr.key}</Text>
+            <Text style={styles.attrLabel}>{attr.label}</Text>
+            <View style={styles.attrBarContainer}>
+              <View
+                style={[
+                  styles.attrBar,
+                  { width: `${Math.min(attr.value, 100)}%` },
+                ]}
+              />
+            </View>
+            <Text style={styles.attrValue}>{attr.value}</Text>
+          </View>
+        ))}
       </ScrollView>
 
       <BottomNavigation navigation={navigation} activeScreen="Home" />
@@ -153,192 +162,289 @@ export default function HomeScreen({ navigation }) {
   );
 }
 
+const C = 20; // corner size
+const CT = 2; // corner thickness
+const CC = 'rgba(74,144,226,0.4)'; // corner color
+
 const styles = StyleSheet.create({
   container: {
     flex: 1,
-    backgroundColor: theme.colors.background,
+    backgroundColor: '#000009',
+    position: 'relative',
   },
-  scrollContent: {
-    padding: theme.spacing.xl,
-    paddingTop: 50,
-    paddingBottom: 100,
-  },
-  questHeader: {
-    marginBottom: theme.spacing.xl,
-  },
-  systemLabel: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.primary,
-    letterSpacing: theme.letterSpacing.wide,
-    marginBottom: theme.spacing.xs,
-  },
-  questTitle: {
-    fontSize: theme.fontSizes.xxl,
-    fontWeight: theme.fontWeights.bold,
-    color: theme.colors.textPrimary,
-    letterSpacing: theme.letterSpacing.normal,
-  },
-  questSubtitle: {
-    fontSize: theme.fontSizes.md,
-    color: theme.colors.textSecondary,
-    letterSpacing: theme.letterSpacing.tight,
-    marginTop: theme.spacing.xs,
-  },
-  timerContainer: {
-    flexDirection: 'row',
+  loadingContainer: {
+    flex: 1,
     justifyContent: 'center',
     alignItems: 'center',
-    marginTop: theme.spacing.lg,
   },
-  timerBox: {
-    backgroundColor: theme.colors.cardBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.primary,
-    borderRadius: theme.borderRadius.sm,
-    paddingHorizontal: theme.spacing.md,
-    paddingVertical: theme.spacing.sm,
-  },
-  timerValue: {
-    fontSize: theme.fontSizes.xxxl,
-    fontWeight: theme.fontWeights.bold,
-    color: theme.colors.primary,
+  loadingText: {
     fontFamily: theme.fonts.mono,
-  },
-  timerSeparator: {
-    fontSize: theme.fontSizes.xxxl,
+    fontSize: 12,
     color: theme.colors.primary,
-    marginHorizontal: theme.spacing.sm,
+    letterSpacing: 2,
   },
-  progressSection: {
-    marginBottom: theme.spacing.xl,
+  // Corner brackets
+  cornerTL: { position: 'absolute', top: 12, left: 12, width: C, height: C, borderTopWidth: CT, borderLeftWidth: CT, borderColor: CC },
+  cornerTR: { position: 'absolute', top: 12, right: 12, width: C, height: C, borderTopWidth: CT, borderRightWidth: CT, borderColor: CC },
+  cornerBL: { position: 'absolute', bottom: 12, left: 12, width: C, height: C, borderBottomWidth: CT, borderLeftWidth: CT, borderColor: CC },
+  cornerBR: { position: 'absolute', bottom: 12, right: 12, width: C, height: C, borderBottomWidth: CT, borderRightWidth: CT, borderColor: CC },
+  scrollContent: {
+    padding: 20,
+    paddingTop: 50,
+    paddingBottom: 110,
   },
-  progressHeader: {
+  topBar: {
     flexDirection: 'row',
     justifyContent: 'space-between',
     alignItems: 'center',
-    marginBottom: theme.spacing.sm,
+    marginBottom: 20,
   },
-  progressLabel: {
-    fontSize: theme.fontSizes.sm,
+  systemText: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 11,
+    color: theme.colors.textTertiary,
+    letterSpacing: 3,
+  },
+  onlineRow: { flexDirection: 'row', alignItems: 'center' },
+  onlineDot: {
+    width: 6, height: 6, borderRadius: 3,
+    backgroundColor: theme.colors.success,
+    marginRight: 6,
+  },
+  onlineText: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 10,
+    color: theme.colors.success,
+    letterSpacing: 1,
+  },
+  playerCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: '#05050F',
+    borderWidth: 1,
+    borderColor: 'rgba(74,144,226,0.4)',
+    borderRadius: 4,
+    padding: 16,
+    marginBottom: 12,
+  },
+  avatarRing: {
+    width: 68,
+    height: 68,
+    borderRadius: 34,
+    borderWidth: 2,
+    borderColor: theme.colors.primary,
+    justifyContent: 'center',
+    alignItems: 'center',
+    backgroundColor: 'rgba(74,144,226,0.08)',
+    marginRight: 14,
+  },
+  playerInfo: { flex: 1 },
+  playerName: {
+    fontSize: 28,
+    fontWeight: 'bold',
+    color: theme.colors.textPrimary,
+    letterSpacing: 2,
+    marginBottom: 4,
+  },
+  playerRank: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 11,
     color: theme.colors.textSecondary,
-    letterSpacing: theme.letterSpacing.normal,
+    letterSpacing: 1,
+    marginBottom: 8,
   },
-  progressPercentage: {
-    fontSize: theme.fontSizes.lg,
-    fontWeight: theme.fontWeights.bold,
+  editBadge: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(74,144,226,0.08)',
+    borderWidth: 1,
+    borderColor: 'rgba(74,144,226,0.25)',
+    paddingHorizontal: 7,
+    paddingVertical: 3,
+    borderRadius: 2,
+    alignSelf: 'flex-start',
+  },
+  editBadgeText: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 9,
     color: theme.colors.primary,
+    letterSpacing: 1,
+    marginLeft: 4,
+  },
+  levelCard: {
+    backgroundColor: '#05050F',
+    borderWidth: 1,
+    borderColor: 'rgba(74,144,226,0.25)',
+    borderRadius: 4,
+    padding: 14,
+    marginBottom: 10,
+  },
+  levelRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 6,
+  },
+  levelLabel: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 16,
+    color: theme.colors.textSecondary,
+    fontWeight: 'bold',
+    letterSpacing: 2,
+  },
+  levelValue: {
+    fontSize: 36,
+    fontWeight: 'bold',
+    color: theme.colors.primary,
+  },
+  xpRow: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    marginBottom: 8,
+  },
+  xpLabel: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 14,
+    fontWeight: 'bold',
+    color: theme.colors.textSecondary,
+  },
+  xpValue: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 14,
+    color: theme.colors.textPrimary,
+  },
+  xpBar: { marginBottom: 6 },
+  xpNotice: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 13,
+    color: theme.colors.textTertiary,
+    letterSpacing: 0.5,
+  },
+  questAlert: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    backgroundColor: 'rgba(255,152,0,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,152,0,0.35)',
+    borderRadius: 4,
+    padding: 11,
+    marginBottom: 20,
+  },
+  questAlertText: { flex: 1, marginLeft: 10 },
+  questAlertTitle: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 11,
+    color: theme.colors.warning,
+    fontWeight: 'bold',
+    letterSpacing: 1,
+  },
+  questAlertSub: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 10,
+    color: theme.colors.textSecondary,
+    marginTop: 2,
+  },
+  sectionHeader: {
+    borderBottomWidth: 1,
+    borderBottomColor: 'rgba(74,144,226,0.15)',
+    marginBottom: 10,
+    paddingBottom: 6,
   },
   sectionTitle: {
-    fontSize: theme.fontSizes.md,
+    fontFamily: theme.fonts.mono,
+    fontSize: 18,
     color: theme.colors.primary,
-    fontWeight: theme.fontWeights.bold,
-    letterSpacing: theme.letterSpacing.wide,
-    marginBottom: theme.spacing.lg,
+    fontWeight: 'bold',
+    letterSpacing: 2,
   },
-  objectivesList: {
-    gap: theme.spacing.md,
-    marginBottom: theme.spacing.xl,
-  },
-  objectiveCard: {
-    backgroundColor: theme.colors.cardBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.md,
-    padding: theme.spacing.lg,
-  },
-  objectiveHeader: {
+  physicalGrid: {
     flexDirection: 'row',
-    alignItems: 'center',
-    marginBottom: theme.spacing.md,
+    marginBottom: 20,
   },
-  objectiveInfo: {
+  physicalCard: {
     flex: 1,
-    marginLeft: theme.spacing.md,
+    alignItems: 'center',
+    backgroundColor: '#05050F',
+    borderWidth: 1,
+    borderColor: 'rgba(74,144,226,0.18)',
+    borderRadius: 4,
+    paddingVertical: 12,
   },
-  objectiveName: {
-    fontSize: theme.fontSizes.md,
-    fontWeight: theme.fontWeights.bold,
+  physicalCardMid: {
+    marginHorizontal: 6,
+  },
+  physicalLabel: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 14,
+    color: theme.colors.textSecondary,
+    letterSpacing: 1,
+    marginBottom: 6,
+  },
+  physicalValue: {
+    fontSize: 24,
+    fontWeight: 'bold',
     color: theme.colors.textPrimary,
-    letterSpacing: theme.letterSpacing.tight,
   },
-  objectiveProgress: {
-    fontSize: theme.fontSizes.sm,
-    color: theme.colors.textSecondary,
-    marginTop: theme.spacing.xs,
+  attrRow: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    marginBottom: 10,
   },
-  objectiveRight: {
-    alignItems: 'flex-end',
-  },
-  objectiveXp: {
-    fontSize: theme.fontSizes.sm,
+  attrKey: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 14,
     color: theme.colors.primary,
-    fontWeight: theme.fontWeights.bold,
-    marginBottom: theme.spacing.xs,
+    width: 38,
+    marginLeft: 7,
+    letterSpacing: 1,
   },
-  objectiveProgressBar: {
-    marginTop: theme.spacing.sm,
-  },
-  rewardsSection: {
-    marginBottom: theme.spacing.lg,
-  },
-  rewardsLabel: {
-    fontSize: theme.fontSizes.sm,
+  attrLabel: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 16,
     color: theme.colors.textSecondary,
-    letterSpacing: theme.letterSpacing.normal,
-    marginBottom: theme.spacing.md,
+    fontWeight: 'bold',
+    width: 100,
   },
-  rewardsIcons: {
-    flexDirection: 'row',
-    justifyContent: 'center',
-    gap: theme.spacing.lg,
-  },
-  rewardBox: {
-    width: 60,
-    height: 60,
-    backgroundColor: theme.colors.cardBackground,
-    borderWidth: 1,
-    borderColor: theme.colors.border,
-    borderRadius: theme.borderRadius.sm,
-    justifyContent: 'center',
-    alignItems: 'center',
-  },
-  acceptButton: {
-    marginBottom: theme.spacing.lg,
-  },
-  warningFooter: {
-    flexDirection: 'row',
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: theme.spacing.md,
-  },
-  warningText: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.error,
-    marginLeft: theme.spacing.sm,
-    letterSpacing: theme.letterSpacing.tight,
-  },
-  bottomNav: {
-    position: 'absolute',
-    bottom: 0,
-    left: 0,
-    right: 0,
-    flexDirection: 'row',
-    backgroundColor: theme.colors.backgroundSecondary,
-    borderTopWidth: 1,
-    borderTopColor: theme.colors.border,
-    paddingVertical: theme.spacing.md,
-  },
-  navItem: {
+  attrBarContainer: {
     flex: 1,
+    height: 5,
+    backgroundColor: '#111',
+    borderRadius: 3,
+    marginHorizontal: 8,
+    overflow: 'hidden',
+  },
+  attrBar: {
+    height: '100%',
+    backgroundColor: theme.colors.primary,
+    borderRadius: 3,
+  },
+  attrValue: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 18,
+    color: theme.colors.textPrimary,
+    width: 30,
+    textAlign: 'right',
+  },
+  streakCard: {
+    flexDirection: 'row',
     alignItems: 'center',
+    backgroundColor: 'rgba(255,152,0,0.06)',
+    borderWidth: 1,
+    borderColor: 'rgba(255,152,0,0.25)',
+    borderRadius: 4,
+    padding: 13,
+    marginTop: 0,
+    marginBottom: 20,
   },
-  navLabel: {
-    fontSize: theme.fontSizes.xs,
-    color: theme.colors.primary,
-    marginTop: theme.spacing.xs,
-    letterSpacing: theme.letterSpacing.tight,
+  streakInfo: { marginLeft: 12 },
+  streakValue: {
+    fontSize: 18,
+    fontWeight: 'bold',
+    color: theme.colors.warning,
   },
-  navLabelInactive: {
+  streakSub: {
+    fontFamily: theme.fonts.mono,
+    fontSize: 10,
     color: theme.colors.textSecondary,
+    marginTop: 2,
   },
 });

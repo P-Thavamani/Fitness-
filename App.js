@@ -1,4 +1,6 @@
+import 'react-native-gesture-handler';
 import React, { useEffect, useState } from 'react';
+import { GestureHandlerRootView } from 'react-native-gesture-handler';
 import { NavigationContainer } from '@react-navigation/native';
 import { createStackNavigator } from '@react-navigation/stack';
 import { StatusBar } from 'expo-status-bar';
@@ -42,7 +44,7 @@ function AppNavigator() {
     prepare();
   }, [authLoading, profileLoading]);
 
-  if (!appReady || authLoading) {
+  if (!appReady || authLoading || profileLoading) {
     return <LoadingScreen />;
   }
 
@@ -63,16 +65,17 @@ function AppNavigator() {
     </Stack.Navigator>
   );
 }
-
 export default function App() {
   return (
-    <AuthProvider>
-      <UserProvider>
-        <NavigationContainer>
-          <StatusBar style="light" />
-          <AppNavigator />
-        </NavigationContainer>
-      </UserProvider>
-    </AuthProvider>
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <AuthProvider>
+        <UserProvider>
+          <NavigationContainer>
+            <StatusBar style="light" />
+            <AppNavigator />
+          </NavigationContainer>
+        </UserProvider>
+      </AuthProvider>
+    </GestureHandlerRootView>
   );
 }

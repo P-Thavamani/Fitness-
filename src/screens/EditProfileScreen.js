@@ -16,10 +16,11 @@ import CyberInput from '../components/CyberInput';
 import CyberButton from '../components/CyberButton';
 import CornerBrackets from '../components/CornerBrackets';
 import theme from '../constants/theme';
+import { WorkoutService } from '../services/WorkoutService';
 
 export default function EditProfileScreen({ navigation }) {
     const { userProfile, updateUserProfile } = useUser();
-    const { signOut } = useAuth();
+    const { logout } = useAuth();
 
     const [name, setName] = useState(userProfile?.name || '');
     const [age, setAge] = useState(userProfile?.age?.toString() || '');
@@ -33,6 +34,8 @@ export default function EditProfileScreen({ navigation }) {
     const handleSave = async () => {
         try {
             setLoading(true);
+            const oldProfile = userProfile;
+
             const updates = {
                 name,
                 age: parseInt(age),
@@ -44,6 +47,25 @@ export default function EditProfileScreen({ navigation }) {
             };
 
             await updateUserProfile(updates);
+
+            // Re-generate today's workout if ANY core parameter changes that affects scaling
+            const needsRegeneration = 
+                oldProfile?.fitnessGoal !== fitnessGoal ||
+                oldProfile?.activityLevel !== activityLevel ||
+                oldProfile?.age?.toString() !== age ||
+                oldProfile?.weight?.toString() !== weight ||
+                oldProfile?.height?.toString() !== height;
+
+            if (needsRegeneration) {
+                console.log(`[EditProfileScreen] Core stats changed. Sweeping old workouts and regenerating...`);
+                // Clear any duplicates / old workouts for today
+                await WorkoutService.deleteTodaysWorkouts(userProfile.uid);
+                
+                // Generate exactly one new one
+                const updatedProfile = { ...userProfile, ...updates };
+                await WorkoutService.generateDailyWorkout(updatedProfile);
+            }
+
             Alert.alert('Success', 'Profile updated successfully!', [
                 { text: 'OK', onPress: () => navigation.goBack() }
             ]);
@@ -61,7 +83,7 @@ export default function EditProfileScreen({ navigation }) {
             'Are you sure you want to logout?',
             [
                 { text: 'Cancel', style: 'cancel' },
-                { text: 'Logout', style: 'destructive', onPress: signOut }
+                { text: 'Logout', style: 'destructive', onPress: logout }
             ]
         );
     };

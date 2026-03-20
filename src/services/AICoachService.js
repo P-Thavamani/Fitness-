@@ -1,9 +1,10 @@
 import { AppConstants } from '../constants/AppConstants';
+import { buildAIExerciseContext } from '../constants/exerciseDatabase';
 
 export class AICoachService {
   constructor() {
     this.apiKey = AppConstants.GEMINI_API_KEY;
-    this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-1.5-flash:generateContent';
+    this.baseUrl = 'https://generativelanguage.googleapis.com/v1beta/models/gemini-3-flash-preview:generateContent';
   }
 
   // Generate personalized workout advice
@@ -74,7 +75,7 @@ export class AICoachService {
             temperature: 0.7,
             topK: 40,
             topP: 0.95,
-            maxOutputTokens: 1024,
+            maxOutputTokens: 2048,
           },
           safetySettings: [
             {
@@ -140,6 +141,7 @@ Provide personalized workout advice in 2-3 sentences. Focus on:
 3. Recovery recommendations
 
 Use system-like language: "ANALYSIS COMPLETE", "RECOMMENDATION", "EFFICIENCY PARAMETERS"
+CRITICAL: Do NOT use Markdown formatting (no asterisks **, no bold). Use pure plain text.
 `;
   }
 
@@ -165,6 +167,7 @@ Calculate daily calorie needs and provide:
 4. Pre/post workout nutrition
 
 Keep it concise and system-like. Use terms like "NUTRITIONAL PROTOCOL", "CALORIC PARAMETERS", "MACRO DISTRIBUTION"
+CRITICAL: Do NOT use Markdown formatting (no asterisks **, no bold). Use pure plain text.
 `;
   }
 
@@ -188,6 +191,7 @@ Provide a personalized answer based on their profile. Keep it:
 - 2-3 sentences maximum
 
 Use system language: "DATA ANALYSIS", "RECOMMENDATION BASED ON PARAMETERS", "SYSTEM ASSESSMENT"
+CRITICAL: Do NOT use Markdown formatting (no asterisks **, no bold). Use pure plain text.
 `;
   }
 
@@ -220,34 +224,41 @@ Generate a 1-2 sentence motivational message that:
 - Encourages progression
 
 Examples of system language: "HUNTER STATUS", "POWER LEVEL INCREASED", "QUEST PARAMETERS", "SYSTEM NOTIFICATION"
+CRITICAL: Do NOT use Markdown formatting (no asterisks **, no bold). Use pure plain text.
 `;
   }
 
-  // Build weekly plan prompt
+  // Build weekly plan prompt — injects exercise DB as context (RAG)
   _buildWeeklyPlanPrompt(user) {
-    return `
-You are the SYSTEM AI Coach. Generate a weekly workout schedule.
+    const activityToLevel = {
+      'Beginner': 'beginner',
+      'Intermediate': 'intermediate',
+      'Advanced': 'advanced',
+    };
+    const levelKey = activityToLevel[user.activityLevel] || 'beginner';
+    const exerciseContext = buildAIExerciseContext(user.fitnessGoal, levelKey);
+
+    return `You are ARIA, the SYSTEM AI Coach inside AwakenFit — a Solo Leveling-themed fitness app.
 
 USER PARAMETERS:
-- Level: ${user.level}
-- BMI Category: ${user.bmiCategory}
+- Name: ${user.name}, Level ${user.level}
+- BMI: ${user.bmi?.toFixed(1)} (${user.bmiCategory})
 - Goal: ${user.fitnessGoal}
 - Activity Level: ${user.activityLevel}
-- Current Stats: STR:${user.stats.STR} END:${user.stats.END} AGI:${user.stats.AGI} VIT:${user.stats.VIT} FOC:${user.stats.FOC}
+- Stats: STR:${user.stats?.STR} END:${user.stats?.END} AGI:${user.stats?.AGI} VIT:${user.stats?.VIT} FOC:${user.stats?.FOC}
 
-Generate a 7-day workout schedule with:
-1. Daily workout focus (Strength/Cardio/Rest)
-2. Recommended rest days based on level
-3. Progressive difficulty throughout week
-4. Recovery protocols
+EXERCISE DATA FOR THIS USER'S GOAL:
+${exerciseContext}
 
-Format as system output:
-"WEEKLY PROTOCOL GENERATED"
-"DAY 1: [workout type]"
-"DAY 2: [workout type]"
-etc.
+Generate a clear 7-day workout schedule. For each workout day, list:
+- Day (MON/TUE/etc), workout focus
+- 3-5 exercises with sets x reps and rest time (use the exercise data above)
+- XP earned, and which RPG stat increases
 
-Keep it concise and mechanical.
+Include 1-2 rest/recovery days based on activity level.
+Format as system output. Start with "WEEKLY PROTOCOL GENERATED" header.
+Tone: ARIA's futuristic, precise, motivational style.
+CRITICAL: Do NOT use Markdown formatting (no asterisks **, no bold). Use pure plain text.
 `;
   }
-}
+}

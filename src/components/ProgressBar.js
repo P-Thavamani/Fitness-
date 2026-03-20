@@ -3,7 +3,7 @@ import { View, Text, StyleSheet, Animated } from 'react-native';
 import theme from '../constants/theme';
 
 export default function ProgressBar({
-    progress = 0, // 0 to 1
+    progress = 0,
     height = 8,
     showPercentage = false,
     color = theme.colors.primary,
@@ -11,13 +11,34 @@ export default function ProgressBar({
     style,
 }) {
     const animatedWidth = useRef(new Animated.Value(0)).current;
+    const animRef = useRef(null); // track current animation so we can stop it
 
     useEffect(() => {
-        Animated.timing(animatedWidth, {
+        // STOP previous animation before starting new one
+        // This prevents animation queue overflow on rapid updates
+        if (animRef.current) {
+            animRef.current.stop();
+            animRef.current = null;
+        }
+
+        const anim = Animated.timing(animatedWidth, {
             toValue: progress,
-            duration: 500,
+            duration: 200,          // faster = less queuing
             useNativeDriver: false,
-        }).start();
+        });
+
+        animRef.current = anim;
+        anim.start(({ finished }) => {
+            if (finished) animRef.current = null;
+        });
+
+        return () => {
+            // Cleanup: stop animation when component unmounts or progress changes
+            if (animRef.current) {
+                animRef.current.stop();
+                animRef.current = null;
+            }
+        };
     }, [progress]);
 
     const widthInterpolated = animatedWidth.interpolate({
@@ -31,10 +52,7 @@ export default function ProgressBar({
                 <Animated.View
                     style={[
                         styles.fill,
-                        {
-                            width: widthInterpolated,
-                            backgroundColor: color,
-                        },
+                        { width: widthInterpolated, backgroundColor: color },
                     ]}
                 />
             </View>

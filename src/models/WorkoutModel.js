@@ -2,7 +2,9 @@ export class Exercise {
   constructor({
     name,
     type, // 'reps', 'time', 'distance'
-    targetValue, // reps count, seconds, or meters
+    targetValue, // total overall reps, seconds, or meters
+    sets = 1, // number of sets
+    repsPerSet = targetValue, // default all reps in one set
     xpReward,
     difficulty, // 'easy', 'medium', 'hard', 'extreme'
     description = null,
@@ -12,6 +14,8 @@ export class Exercise {
     this.name = name;
     this.type = type;
     this.targetValue = targetValue;
+    this.sets = sets;
+    this.repsPerSet = repsPerSet;
     this.xpReward = xpReward;
     this.difficulty = difficulty;
     this.description = description;
@@ -24,6 +28,8 @@ export class Exercise {
       name: map.name || '',
       type: map.type || '',
       targetValue: map.targetValue || 0,
+      sets: map.sets || 1,
+      repsPerSet: map.repsPerSet || map.targetValue || 0,
       xpReward: map.xpReward || 0,
       difficulty: map.difficulty || 'easy',
       description: map.description,
@@ -37,6 +43,8 @@ export class Exercise {
       name: this.name,
       type: this.type,
       targetValue: this.targetValue,
+      sets: this.sets,
+      repsPerSet: this.repsPerSet,
       xpReward: this.xpReward,
       difficulty: this.difficulty,
       description: this.description,
@@ -60,9 +68,11 @@ export class WorkoutModel {
     isCompleted = false,
     completedAt = null,
     completedReps = null, // exercise name -> actual reps
+    exerciseTimestamps = {}, // exercise name -> timestamp of completion
     actualXpEarned = null,
     createdAt = null,
     scheduledFor = null,
+    fitnessGoal = null,  // snapshot user goal when workout was generated
   }) {
     this.id = id;
     this.userId = userId;
@@ -76,9 +86,11 @@ export class WorkoutModel {
     this.isCompleted = isCompleted;
     this.completedAt = completedAt;
     this.completedReps = completedReps;
+    this.exerciseTimestamps = exerciseTimestamps;
     this.actualXpEarned = actualXpEarned;
     this.createdAt = createdAt || new Date();
     this.scheduledFor = scheduledFor || new Date();
+    this.fitnessGoal = fitnessGoal;
   }
 
   // Calculate total XP from exercises
@@ -118,28 +130,28 @@ export class WorkoutModel {
     const now = new Date();
     const scheduled = this.scheduledFor;
     return now.getFullYear() === scheduled.getFullYear() &&
-           now.getMonth() === scheduled.getMonth() &&
-           now.getDate() === scheduled.getDate();
+      now.getMonth() === scheduled.getMonth() &&
+      now.getDate() === scheduled.getDate();
   }
 
   // Get completion percentage
   get completionPercentage() {
     if (!this.isCompleted || !this.completedReps) return 0.0;
-    
+
     let totalTarget = 0;
     let totalCompleted = 0;
-    
+
     for (const exercise of this.exercises) {
       totalTarget += exercise.targetValue;
       totalCompleted += this.completedReps[exercise.name] || 0;
     }
-    
+
     return totalTarget > 0 ? Math.max(0, Math.min(1, totalCompleted / totalTarget)) : 0.0;
   }
 
   static fromFirestore(doc) {
     const data = doc.data();
-    
+
     return new WorkoutModel({
       id: doc.id,
       userId: data.userId || '',
@@ -153,9 +165,11 @@ export class WorkoutModel {
       isCompleted: data.isCompleted || false,
       completedAt: data.completedAt?.toDate() || null,
       completedReps: data.completedReps || null,
+      exerciseTimestamps: data.exerciseTimestamps || {},
       actualXpEarned: data.actualXpEarned || null,
       createdAt: data.createdAt?.toDate() || new Date(),
       scheduledFor: data.scheduledFor?.toDate() || new Date(),
+      fitnessGoal: data.fitnessGoal || null,
     });
   }
 
@@ -172,9 +186,11 @@ export class WorkoutModel {
       isCompleted: this.isCompleted,
       completedAt: this.completedAt,
       completedReps: this.completedReps,
+      exerciseTimestamps: this.exerciseTimestamps,
       actualXpEarned: this.actualXpEarned,
       createdAt: this.createdAt,
       scheduledFor: this.scheduledFor,
+      fitnessGoal: this.fitnessGoal || null,
     };
   }
 }

@@ -4,12 +4,12 @@ import 'firebase/compat/auth';
 import 'firebase/compat/firestore';
 
 const firebaseConfig = {
-  apiKey: "AIzaSyDhE9n0VHfAPTwluy5944WqAt7gFsVaAsE",
-  authDomain: "system-fitness-7a007.firebaseapp.com",
-  projectId: "system-fitness-7a007",
-  storageBucket: "system-fitness-7a007.firebasestorage.app",
-  messagingSenderId: "37164249804",
-  appId: "1:37164249804:android:7a387ce2dc7d5d5a358869",
+  apiKey: process.env.EXPO_PUBLIC_FIREBASE_API_KEY,
+  authDomain: process.env.EXPO_PUBLIC_FIREBASE_AUTH_DOMAIN,
+  projectId: process.env.EXPO_PUBLIC_FIREBASE_PROJECT_ID,
+  storageBucket: process.env.EXPO_PUBLIC_FIREBASE_STORAGE_BUCKET,
+  messagingSenderId: process.env.EXPO_PUBLIC_FIREBASE_MESSAGING_SENDER_ID,
+  appId: process.env.EXPO_PUBLIC_FIREBASE_APP_ID,
 };
 
 // Initialize Firebase app if not already initialized

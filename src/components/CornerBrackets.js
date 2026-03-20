@@ -1,76 +1,66 @@
 import React from 'react';
-import { View, StyleSheet } from 'react-native';
+import { View } from 'react-native';
 import theme from '../constants/theme';
 
-export default function CornerBrackets({ size = 20, thickness = 2, color = theme.colors.primary }) {
-    const bracketStyle = {
-        width: size,
-        height: size,
-        borderColor: color,
-        borderWidth: thickness,
-    };
+/**
+ * CornerBrackets – renders 4 corner decorators.
+ * Uses a wrapping View with position:absolute / StyleSheet.absoluteFill
+ * so it never returns a Fragment (which causes crashes in React Native).
+ */
+export default function CornerBrackets({
+  size = 20,
+  thickness = 2,
+  color = theme.colors.primary,
+}) {
+  const b = {
+    position: 'absolute',
+    width: size,
+    height: size,
+    borderColor: color,
+  };
 
-    return (
-        <>
-            {/* Top Left */}
-            <View
-                style={[
-                    styles.bracket,
-                    styles.topLeft,
-                    bracketStyle,
-                    { borderRightWidth: 0, borderBottomWidth: 0 },
-                ]}
-            />
-            {/* Top Right */}
-            <View
-                style={[
-                    styles.bracket,
-                    styles.topRight,
-                    bracketStyle,
-                    { borderLeftWidth: 0, borderBottomWidth: 0 },
-                ]}
-            />
-            {/* Bottom Left */}
-            <View
-                style={[
-                    styles.bracket,
-                    styles.bottomLeft,
-                    bracketStyle,
-                    { borderRightWidth: 0, borderTopWidth: 0 },
-                ]}
-            />
-            {/* Bottom Right */}
-            <View
-                style={[
-                    styles.bracket,
-                    styles.bottomRight,
-                    bracketStyle,
-                    { borderLeftWidth: 0, borderTopWidth: 0 },
-                ]}
-            />
-        </>
-    );
-}
-
-const styles = StyleSheet.create({
-    bracket: {
+  return (
+    // Wrapper fills the parent but lets touches pass through
+    <View
+      pointerEvents="none"
+      style={{
         position: 'absolute',
+        top: 0, left: 0, right: 0, bottom: 0,
         zIndex: 10,
-    },
-    topLeft: {
-        top: 0,
-        left: 0,
-    },
-    topRight: {
-        top: 0,
-        right: 0,
-    },
-    bottomLeft: {
-        bottom: 0,
-        left: 0,
-    },
-    bottomRight: {
-        bottom: 0,
-        right: 0,
-    },
-});
+      }}
+    >
+      {/* Top-left */}
+      <View
+        style={[b, {
+          top: 12, left: 12,
+          borderTopWidth: thickness,
+          borderLeftWidth: thickness,
+        }]}
+      />
+      {/* Top-right */}
+      <View
+        style={[b, {
+          top: 12, right: 12,
+          borderTopWidth: thickness,
+          borderRightWidth: thickness,
+        }]}
+      />
+      {/* Bottom-left */}
+      <View
+        style={[b, {
+          bottom: 12, left: 12,
+          borderBottomWidth: thickness,
+          borderLeftWidth: thickness,
+        }]}
+      />
+      {/* Bottom-right */}
+      <View
+        style={[b, {
+          bottom: 12, right: 12,
+          borderBottomWidth: thickness,
+          borderRightWidth: thickness,
+        }]}
+      />
+    </View>
+  );
+}
