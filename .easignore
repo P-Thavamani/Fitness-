@@ -1,0 +1,39 @@
+# .easignore
+# This file tells EAS Build which files to NOT upload to the cloud servers.
+# By default, EAS respects .gitignore, but this file explicitly overrides it.
+
+# Dependencies
+node_modules/
+
+# Native Folders (EAS generates these in the cloud during prebuild)
+android/
+ios/
+
+# Expo build artifacts
+.expo/
+dist/
+web-build/
+
+# Local Environment files (EAS uses its own cloud secrets)
+.env*
+
+
+App_Technical_Overview.html
+Training Files/
+
+Raw DATASET/
+
+
+# IDE and Editor files
+.vscode/
+.idea/
+.DS_Store
+
+# Documentation & Notes (No need to upload large text files to the cloud builder)
+*.md
+*.html
+What's Left
+What's Left.txt
+
+# Media assets not needed for compilation
+Temp Assets/

@@ -44,13 +44,13 @@ The app is configured with Firebase project `system-fitness-7a007`:
 - Firestore database
 - Package name: `com.awakenfit.app`
 
-## AI Integration
+## Machine Learning & AI Integration
 
-Uses Google Gemini API for personalized fitness coaching:
-- Workout advice based on user profile
-- Diet plan generation
-- Fitness question answering
-- Motivational messages
+The application utilizes two distinct Artificial Intelligence architectural models:
+1. **Procedural Recommendation Subsystem**: Dynamically builds daily workout plans by passing live user telemetry (Level, Body stats, Strength metrics) through an exponential heuristic scaling algorithm without relying on a black-box neural network.
+2. **Retrieval-Augmented Generation (RAG)**: Integrates the Google Gemini 1.5-Flash API for personalized fitness coaching. We natively inject a mathematically-bound subset of structured exercises (`exerciseDatabase.js`) directly into the LLM context window to eradicate hallucination and rigidly scale advice to the application's supported mechanics.
+
+*(See `ARCHITECTURE.md` and `TECHNICAL_DOCUMENTATION.md` for algorithm details).*
 
 ## Project Structure
 

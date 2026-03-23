@@ -218,9 +218,15 @@ App.js
 
 ---
 
-## Core Algorithms
+## Core Algorithms & Architecture
 
-### 1. Level & XP System
+### 1. Machine Learning & Recommendation Engine (Dynamic Heuristics)
+While deep-learning neural networks require mass datasets for training, AwakenFit utilizes a **Procedural Heuristic Recommendation Algorithm** for daily workout generation. The engine maps live user telemetry (Level, BMI, Activity Level, and objective markers) and routes it through an exponential scaling matrix to dynamically generate tailored exercise constraints in real-time.
+
+### 2. Retrieval-Augmented Generation (RAG) Pipeline
+The application features a specialized AI Coach powered by **Google Gemini 1.5-Flash**. To prevent LLM hallucination, a lightweight **RAG architecture** maps structured retrieval data (`exerciseDatabase.js`) directly into the contextual prompt window, forcing the Generative AI to strictly synthesize workout plans using only the 28 natively supported application nodes.
+
+### 3. Level & XP System
 
 ```javascript
 // XP required for next level (exponential scaling)
